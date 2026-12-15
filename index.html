@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Email header reader</title>
+  <meta name="description" content="Paste the raw headers from Show original or open an .eml file. See SPF, DKIM and DMARC results, the delivery route, links and attachments. Runs entirely in your browser.">
+  <link rel="preload" href="/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/src/styles.css">
+  <link rel="icon" href="data:,">
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <div>
+        <h1>Email header reader</h1>
+        <p class="lede">Paste the raw text from <b>Show original</b>, or open an .eml file. Everything runs in your browser. Nothing is uploaded.</p>
+      </div>
+      <label class="field tz" for="tz">
+        <span>Show times in</span>
+        <select id="tz"></select>
+      </label>
+    </div>
+  </header>
+
+  <main>
+    <section class="wrap bench" aria-label="Input and verdict">
+      <div class="input">
+        <label class="label" for="raw">Raw headers</label>
+        <textarea id="raw" spellcheck="false" autocomplete="off" placeholder="Start from the first Delivered-To, Received or X-Received line and paste to the end of the message."></textarea>
+        <div class="actions">
+          <label class="btn" for="file">Open .eml file<input type="file" id="file" accept=".eml,.txt,message/rfc822,text/plain"></label>
+          <button class="btn" id="sample-safe" type="button">Load safe sample</button>
+          <button class="btn" id="sample-phish" type="button">Load phishing sample</button>
+          <button class="btn quiet" id="clear" type="button">Clear</button>
+        </div>
+        <p class="note" id="note" aria-live="polite"></p>
+      </div>
+
+      <div class="report">
+        <div class="verdict" id="verdict" data-level="none" aria-live="polite">
+          <p class="verdict-word" id="verdict-word">Nothing to read yet</p>
+          <p class="verdict-sub" id="verdict-sub">Paste headers to start.</p>
+          <button class="btn" id="copy" type="button" disabled>Copy summary</button>
+          <span class="copy-status" id="copy-status" role="status"></span>
+        </div>
+        <ul class="checks" id="checks"></ul>
+      </div>
+    </section>
+
+    <div id="results" hidden>
+      <section class="band route-band" aria-labelledby="route-title">
+        <div class="wrap">
+          <div class="section-head">
+            <h2 id="route-title">Delivery route</h2>
+            <p id="route-sum" class="route-sum"></p>
+          </div>
+          <ol class="route" id="route"></ol>
+          <p class="legend">Line colour shows the wait between servers: <span class="key fast">under 5 min</span> <span class="key slow">5 to 60 min</span> <span class="key stuck">over 1 hour</span></p>
+        </div>
+      </section>
+
+      <section class="wrap split" aria-label="Message details">
+        <div>
+          <h2>Message</h2>
+          <table class="kv" id="details"><tbody></tbody></table>
+        </div>
+        <div>
+          <h2>Authentication</h2>
+          <div class="auth" id="auth"></div>
+          <h3>DKIM signatures</h3>
+          <ul class="plain" id="sigs"></ul>
+          <p class="hint">SPF checks the sending server's IP. DKIM checks the content was not changed. DMARC checks that both line up with the domain in From.</p>
+        </div>
+      </section>
+
+      <section class="band content-band" aria-labelledby="content-title">
+        <div class="wrap">
+          <h2 id="content-title">Content</h2>
+          <h3>Attachments</h3>
+          <ul class="files" id="files"></ul>
+          <h3>Links</h3>
+          <div id="links"></div>
+          <h3>Message text</h3>
+          <pre class="preview" id="preview"></pre>
+        </div>
+      </section>
+
+      <section class="wrap all-headers">
+        <details>
+          <summary id="all-sum">All headers</summary>
+          <label class="field" for="filter"><span>Filter by name or value</span>
+            <input id="filter" type="search" placeholder="dkim, received, x-spam" autocomplete="off">
+          </label>
+          <div class="scroll"><table class="kv mono-values" id="all"><tbody></tbody></table></div>
+        </details>
+      </section>
+    </div>
+
+    <section class="wrap empty" id="empty">
+      <h2>What you get</h2>
+      <p>A verdict with reasons, the SPF, DKIM and DMARC results, each server the message passed through with the wait at each stop, the real sender and reply addresses, and every link and attachment checked for common phishing tricks.</p>
+      <p>Not sure where to copy from? In Gmail, open the message, choose More, then Show original. In Outlook, open the message, choose File, then Properties, and copy the Internet headers box.</p>
+    </section>
+  </main>
+
+  <footer class="wrap footer">
+    <p>This reads headers only. It does not look up IP or domain reputation. Any header can be forged except the ones your own mail server adds at the top, such as the first Received line and Authentication-Results.</p>
+  </footer>
+
+  <script type="module" src="/src/app.js"></script>
+</body>
+</html>

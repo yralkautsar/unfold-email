@@ -1,0 +1,14 @@
+{
+  "name": "email-header-reader",
+  "version": "1.0.0",
+  "description": "Read raw email headers in the browser: SPF, DKIM, DMARC, delivery route, links and attachments.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npx --yes serve@14 -l 3000 .",
+    "test": "node --test tests/parser.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

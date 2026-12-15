@@ -1,0 +1,39 @@
+Delivered-To: finance@travel-agent.example
+Received: by 2002:a05:6a10:8f0b:b0:5c1:22aa:9d01 with SMTP id k11csp551201pxx;
+        Tue, 8 Dec 2026 19:42:30 -0800 (PST)
+Received: from vps-77.cheap-host.example (vps-77.cheap-host.example. [198.51.100.23])
+        by mx.google.com with ESMTP id z9si1122334plx.88.2026.12.08.19.42.29
+        for <finance@travel-agent.example>;
+        Tue, 8 Dec 2026 19:42:29 -0800 (PST)
+Received-SPF: softfail (google.com: domain of transitioning billing@examplebank.example does not designate 198.51.100.23 as permitted sender) client-ip=198.51.100.23;
+Authentication-Results: mx.google.com;
+       spf=softfail (google.com: domain of transitioning billing@examplebank.example does not designate 198.51.100.23 as permitted sender) smtp.mailfrom=billing@examplebank.example;
+       dmarc=fail (p=REJECT sp=REJECT dis=QUARANTINE) header.from=examplebank.example
+Return-Path: <billing@examplebank.example>
+Received: from localhost (unknown [192.0.2.99])
+        by vps-77.cheap-host.example with SMTP;
+        Tue, 8 Dec 2026 23:10:02 +0000
+From: "Example Bank" <billing@examplebank.example>
+Reply-To: verify@mail-secure.example
+To: undisclosed-recipients:;
+Subject: =?utf-8?Q?Your_account_is_locked=2C_verify_today?=
+Date: Tue, 8 Dec 2026 23:09:58 +0000
+Message-ID: <a81f@vps-77.cheap-host.example>
+MIME-Version: 1.0
+X-Spam-Flag: YES
+Content-Type: multipart/mixed; boundary="zz"
+
+--zz
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+<p>Your account is locked. Verify within 24 hours:</p>
+<p><a href="http://198.51.100.23/verify">https://examplebank.example/login</a></p>
+<p><a href="https://bit.ly/3xYzQ">Download form</a></p>
+--zz
+Content-Type: text/html; name="Invoice_8812.pdf.html"
+Content-Disposition: attachment; filename="Invoice_8812.pdf.html"
+Content-Transfer-Encoding: base64
+
+PGh0bWw+PC9odG1sPg==
+--zz--
