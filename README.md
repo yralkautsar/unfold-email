@@ -1,22 +1,49 @@
 # Unfold
 
-Email header analyzer. Long headers arrive folded across many lines; Unfold opens them up and tells you what they mean.
+Email header analyzer that shows you where each finding comes from.
 
-Paste the raw headers from a message (Gmail's **Show original**, Outlook's **Internet headers**) or open an `.eml` file. The raw text stays on screen with every finding highlighted where it comes from. Select a finding and its lines light up in the source; select a highlight and its finding lights up in the report.
+**[Open Unfold](https://unfold-email.vercel.app)**
 
-The report shows:
+![Unfold with a phishing sample: the raw headers on the left with dmarc=fail and spf=softfail highlighted, the verdict and findings on the right](docs/screenshot.png)
 
-- a verdict with the reasons behind it, each linked to its source lines
-- SPF, DKIM and DMARC results, plus the DKIM signatures
-- every server the message passed through, with the wait at each stop (select a stop to see its Received header)
-- the real From, Reply-To, Return-Path and delivery address, including Bcc and mailing-list delivery
-- each link and attachment, flagged for common phishing tricks (IP-address links, link text that names another domain, short links, punycode, double file extensions, HTML or executable attachments)
+Paste the raw headers of a message, or open an `.eml` file. Unfold gives a verdict and keeps the raw text on screen with every finding highlighted at its source. Select a finding and its lines light up. Select a highlight and its finding lights up. You get the answer and learn to read headers at the same time.
 
-Everything runs in the browser. The page makes no network requests after it loads, and the Content-Security-Policy in `vercel.json` blocks them.
+## What it checks
+
+| Area | Checks |
+|---|---|
+| Authentication | SPF, DKIM and DMARC results, DKIM signatures, DMARC policy `p=none` |
+| Sender | Reply-To or Return-Path on another domain, display names that contain a different address |
+| Recipients | Delivery by Bcc, forward or mailing list, hidden recipients |
+| Route | Every server in order, the wait at each stop, delays over an hour, clock skew |
+| Links | Links to an IP address, link text that names a different domain, short links, punycode domains |
+| Attachments | Double extensions such as `invoice.pdf.html`, HTML, script and disk-image files, archives and macro documents |
+| Spam | `X-Spam-Flag` and `X-Spam-Status` from the receiving server |
+
+## How to use it
+
+1. Copy the raw headers from your mail app:
+   - **Gmail:** open the message, choose More, then Show original, then Copy to clipboard.
+   - **Outlook for Windows:** open the message, choose File, then Properties, and copy the Internet headers box.
+   - **Outlook on the web:** open the message, choose More actions, then View, then View message details.
+   - **Apple Mail:** open the message, choose View, then Message, then Raw Source.
+   - **Thunderbird:** open the message and press `Ctrl+U` (`Cmd+U` on Mac).
+2. Paste into Unfold, or drag an `.eml` file onto the source panel.
+3. Read the verdict, then select any finding to see the lines behind it. Select a stop in the delivery route to see its `Received` header.
+
+Two fictional samples are built in. **Phishing sample** shows a failing message, **Safe sample** a clean one.
+
+## Privacy
+
+Unfold runs in your browser. Nothing you paste leaves the page.
+
+- No server code, no analytics and no third-party requests. Fonts are self-hosted.
+- The Content-Security-Policy in `vercel.json` sets `connect-src 'none'`, so the browser blocks any network call the page might try to make.
+- The only thing stored is your time zone choice, in `localStorage`.
 
 ## Run it locally
 
-You need Node.js 18 or newer.
+You need Node.js 18 or newer. There are no dependencies to install.
 
 ```bash
 npm run dev     # serves the site at http://localhost:3000
@@ -28,28 +55,37 @@ The page uses ES modules, so opening `index.html` straight from disk will not wo
 ## Project layout
 
 ```
-index.html            page markup
-src/parser.js         header, MIME and check logic (no DOM, tested in Node)
-src/app.js            rendering and events
-src/samples.js        two fictional sample messages
-src/styles.css        styles
-fonts/                IBM Plex Sans and Mono, self-hosted (SIL Open Font License, see fonts/OFL.txt)
-tests/                node:test suite and .eml fixtures
-vercel.json           security headers for Vercel
+index.html              page markup and meta tags
+src/parser.js           header, MIME and check logic, with no DOM (tested in Node)
+src/app.js              rendering, the annotated source and events
+src/samples.js          the two fictional sample messages
+src/styles.css          styles
+tests/                  node:test suite and .eml fixtures
+fonts/                  IBM Plex Sans and Mono (SIL Open Font License, see fonts/OFL.txt)
+favicon.svg             icon, plus PNG versions for older browsers and iOS
+og.png                  1200 x 630 link preview image
+docs/screenshot.png     the screenshot in this README
+vercel.json             security headers
 ```
 
 There is no build step. Vercel serves the folder as a static site.
 
-## Deploy to Vercel
+## Deploy your own
 
-1. Push this folder to a GitHub repository.
+1. Fork or push this repository to GitHub.
 2. In Vercel, choose **Add New**, then **Project**, and import the repository.
-3. Leave Framework Preset as **Other**, with no build command and no output directory.
+3. Set Framework Preset to **Other** and leave the build command and output directory empty.
 4. Choose **Deploy**.
+
+If you deploy under another domain, change the `og:url` and `og:image` addresses in `index.html`.
 
 ## Limits
 
-- It reads headers only. It does not look up IP or domain reputation.
+- Unfold reads headers only. It does not look up IP or domain reputation.
 - Any header can be forged, except the ones your own mail server adds at the top, such as the first `Received` line and `Authentication-Results`. Unfold trusts the topmost `Authentication-Results` for that reason.
-- Outlook `.msg` files are not supported. Save as `.eml` or copy the headers as text.
+- Outlook `.msg` files are not supported. Save the message as `.eml` or copy the headers as text.
 - Domain comparison uses a short list of two-part suffixes (`co.id`, `co.uk`, `com.au` and similar), not the full Public Suffix List.
+
+## Credits
+
+Built by [Yoga Rizky Alkautsar](https://yogarizky-portfolio.vercel.app). Typeset in [IBM Plex](https://github.com/IBM/plex).
