@@ -1,4 +1,6 @@
-# Email header reader
+# Unfold
+
+Email header analyzer. Long headers arrive folded across many lines; Unfold opens them up and tells you what they mean.
 
 Paste the raw headers from a message (Gmail's **Show original**, Outlook's **Internet headers**) or open an `.eml` file. The page shows:
 
@@ -46,6 +48,6 @@ There is no build step. Vercel serves the folder as a static site.
 ## Limits
 
 - It reads headers only. It does not look up IP or domain reputation.
-- Any header can be forged, except the ones your own mail server adds at the top, such as the first `Received` line and `Authentication-Results`. The reader trusts the topmost `Authentication-Results` for that reason.
+- Any header can be forged, except the ones your own mail server adds at the top, such as the first `Received` line and `Authentication-Results`. Unfold trusts the topmost `Authentication-Results` for that reason.
 - Outlook `.msg` files are not supported. Save as `.eml` or copy the headers as text.
 - Domain comparison uses a short list of two-part suffixes (`co.id`, `co.uk`, `com.au` and similar), not the full Public Suffix List.

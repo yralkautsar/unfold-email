@@ -11,7 +11,7 @@ const ZONES = ['Asia/Makassar', 'Asia/Jakarta', 'Asia/Jayapura', 'Asia/Bangkok',
 const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 if (!ZONES.includes(localZone)) ZONES.unshift(localZone);
 let zone = localZone;
-try { const saved = localStorage.getItem('header-reader-tz'); if (saved && ZONES.includes(saved)) zone = saved; } catch { /* storage blocked */ }
+try { const saved = localStorage.getItem('unfold-tz'); if (saved && ZONES.includes(saved)) zone = saved; } catch { /* storage blocked */ }
 
 const offsetName = (tz) => {
   try { return new Intl.DateTimeFormat('en', { timeZone: tz, timeZoneName: 'shortOffset' }).formatToParts(new Date()).find((p) => p.type === 'timeZoneName')?.value || ''; } catch { return ''; }
@@ -158,7 +158,7 @@ let timer;
 $('#raw').addEventListener('input', () => { $('#note').textContent = ''; clearTimeout(timer); timer = setTimeout(run, 200); });
 $('#tz').addEventListener('change', (e) => {
   zone = e.target.value;
-  try { localStorage.setItem('header-reader-tz', zone); } catch { /* storage blocked */ }
+  try { localStorage.setItem('unfold-tz', zone); } catch { /* storage blocked */ }
   render();
 });
 $('#filter').addEventListener('input', renderAllHeaders);
