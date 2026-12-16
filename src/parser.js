@@ -16,17 +16,18 @@ function splitHeadBody(t) {
 
 // Copying from some mail clients strips the leading whitespace that marks folded lines.
 // When no line is indented, treat any line that does not look like "Name: value" as a continuation.
+// Each header keeps `start` and `end`, its first and last line inside `block`, so the UI can point back at the source.
 export function parseHeaders(block) {
   const lines = block.split('\n');
   const strict = lines.some((l) => /^[ \t]+\S/.test(l));
   const out = [];
-  for (const line of lines) {
+  lines.forEach((line, i) => {
     let m = HEADER_LINE.exec(line);
     if (m && !strict && !/^[A-Za-z0-9-]+:([ \t]|$)/.test(line)) m = null;
     const continued = strict ? /^[ \t]/.test(line) : !m;
-    if (!continued && m) out.push({ name: m[1], value: m[2] });
-    else if (out.length && line.trim()) out[out.length - 1].value += ' ' + line.trim();
-  }
+    if (!continued && m) out.push({ name: m[1], value: m[2], start: i, end: i });
+    else if (out.length && line.trim()) { const last = out[out.length - 1]; last.value += ' ' + line.trim(); last.end = i; }
+  });
   for (const h of out) h.value = h.value.replace(/\s+/g, ' ').trim();
   return out;
 }
@@ -272,12 +273,19 @@ export function analyze(input, toDoc) {
   // Skip anything pasted above the raw headers, such as the summary table on Gmail's Show original page.
   let start = raw.search(START);
   if (start < 0) { const m = /^[A-Za-z][A-Za-z0-9-]{0,70}:[ \t]/m.exec(raw); start = m ? m.index : 0; }
+  const lineOffset = raw.slice(0, start).split('\n').length - 1;
   raw = raw.slice(start);
 
   const top = splitHeadBody(raw);
   const headers = parseHeaders(top.head);
   if (!headers.length) return { status: 'unreadable' };
+  // Line numbers below are 0-based and count from the top of the text the user pasted.
+  for (const x of headers) { x.start += lineOffset; x.end += lineOffset; }
+  const headLines = top.head ? top.head.split('\n').length : 0;
+  const bodyLine = lineOffset + headLines + 1;
   const h = lookup(headers);
+  const indexOf = (n) => headers.findIndex((x) => x.name.toLowerCase() === n.toLowerCase());
+  const indexesOf = (n) => headers.flatMap((x, i) => (x.name.toLowerCase() === n.toLowerCase() ? [i] : []));
 
   const from = address(h.get('From'));
   const replyTo = address(h.get('Reply-To'));
@@ -285,7 +293,7 @@ export function analyze(input, toDoc) {
   const to = emails(h.all('To').join(','));
   const cc = emails(h.all('Cc').join(','));
   // Received headers are stacked newest first. Reverse them to read the trip in order.
-  const hops = h.all('Received').map(parseHop).reverse();
+  const hops = indexesOf('Received').map((i) => ({ ...parseHop(headers[i].value), header: i })).reverse();
   const recipients = [...new Set([
     ...h.all('Delivered-To').flatMap(emails),
     ...h.all('X-Original-To').flatMap(emails),
@@ -293,8 +301,9 @@ export function analyze(input, toDoc) {
   ])];
 
   // The topmost Authentication-Results is written by your own mail server, so it is the one to trust.
-  const authHeader = h.all('Authentication-Results')[0] || h.all('ARC-Authentication-Results').slice(-1)[0] || '';
-  const auth = parseAuth(authHeader);
+  let authIndex = indexOf('Authentication-Results');
+  if (authIndex < 0) authIndex = indexesOf('ARC-Authentication-Results').slice(-1)[0] ?? -1;
+  const auth = parseAuth(authIndex >= 0 ? headers[authIndex].value : '');
   const receivedSpf = h.get('Received-SPF');
   const spf = (auth.spf || [])[0] || (receivedSpf
     ? { result: receivedSpf.split(/\s/)[0].toLowerCase(), ip: (/client-ip=([0-9a-f.:]+)/i.exec(receivedSpf) || [])[1] || '', mailFrom: (/envelope-from=<?([^>;\s]+)/i.exec(receivedSpf) || [])[1] || returnPath, domain: '' }
@@ -315,7 +324,8 @@ export function analyze(input, toDoc) {
   }
 
   const m = {
-    status: 'ok', headers, from, replyTo, returnPath, to, cc, recipients, hops,
+    status: 'ok', lineOffset, bodyLine, authIndex, spfIndex: (auth.spf || []).length ? authIndex : indexOf('Received-SPF'),
+    indexOf, indexesOf, headers, from, replyTo, returnPath, to, cc, recipients, hops,
     spf, dkim, dkimAll, dmarc, signatures, attachments: parts.attachments, links, preview: preview.trim(),
     subject: decodeWords(h.get('Subject')),
     date: parseDate(h.get('Date')),
@@ -330,60 +340,71 @@ export function analyze(input, toDoc) {
   return m;
 }
 
+// Every finding carries `refs`: where in the pasted text it came from.
+// { header: i, text } points at header i (and the substring to mark inside it);
+// { body: true, text } points at the first place `text` appears in the message body.
 function runChecks(m) {
   const list = [];
-  const add = (level, title, detail) => list.push({ level, title, detail });
+  const add = (level, title, detail, refs = []) => list.push({ level, title, detail, refs: refs.filter((r) => r.body || r.header >= 0) });
+  const at = (header, text) => ({ header, text });
   const fromOrg = orgDomain(domainOf(m.from.email));
+  const authRef = (key, value) => at(m.authIndex, `${key}=${value}`);
 
   const s = m.spf;
-  if (s.result === 'pass') add('ok', 'SPF passed', `Server ${s.ip || ''} is allowed to send for ${domainOf(s.mailFrom) || 'the sender domain'}.`.replace('  ', ' '));
-  else if (s.result) add(resultLevel(s.result), `SPF: ${RESULT_LABEL[s.result] || s.result}`, `Server ${s.ip || 'that sent this'} is not listed as an approved sender for ${domainOf(s.mailFrom) || 'this domain'}.`);
+  const spfRef = m.spfIndex === m.authIndex ? authRef('spf', s.result) : at(m.spfIndex, s.result);
+  if (s.result === 'pass') add('ok', 'SPF passed', `Server ${s.ip || ''} is allowed to send for ${domainOf(s.mailFrom) || 'the sender domain'}.`.replace('  ', ' '), [spfRef]);
+  else if (s.result) add(resultLevel(s.result), `SPF: ${RESULT_LABEL[s.result] || s.result}`, `Server ${s.ip || 'that sent this'} is not listed as an approved sender for ${domainOf(s.mailFrom) || 'this domain'}.`, [spfRef]);
   else add('info', 'No SPF result', 'These headers carry no SPF result. They may come from the sender side only.');
 
   const k = m.dkim;
+  const sigRefs = m.indexesOf('DKIM-Signature').map((i) => at(i, 'd='));
   if (k.result === 'pass') {
-    if (fromOrg && orgDomain(k.domain) !== fromOrg) add('info', 'DKIM passed for another domain', `Signed by ${k.domain}, not ${fromOrg}. Common for bulk mail services.`);
-    else add('ok', 'DKIM passed', `Content and key headers are unchanged since ${k.domain} signed them.`);
-  } else if (k.result) add(resultLevel(k.result), `DKIM: ${RESULT_LABEL[k.result] || k.result}`, m.signatures.length ? 'A signature exists but does not verify.' : 'The message is not signed.');
-  else add(m.signatures.length ? 'info' : 'warn', 'No DKIM result', m.signatures.length ? `Signed by ${m.signatures.map((x) => x.domain).join(', ')}, but no result was recorded.` : 'The message has no DKIM signature.');
+    if (fromOrg && orgDomain(k.domain) !== fromOrg) add('info', 'DKIM passed for another domain', `Signed by ${k.domain}, not ${fromOrg}. Common for bulk mail services.`, [authRef('dkim', 'pass')]);
+    else add('ok', 'DKIM passed', `Content and key headers are unchanged since ${k.domain} signed them.`, [authRef('dkim', 'pass')]);
+  } else if (k.result) add(resultLevel(k.result), `DKIM: ${RESULT_LABEL[k.result] || k.result}`, m.signatures.length ? 'A signature exists but does not verify.' : 'The message is not signed.', [authRef('dkim', k.result), ...sigRefs]);
+  else add(m.signatures.length ? 'info' : 'warn', 'No DKIM result', m.signatures.length ? `Signed by ${m.signatures.map((x) => x.domain).join(', ')}, but no result was recorded.` : 'The message has no DKIM signature.', sigRefs);
 
   const d = m.dmarc;
   if (d.result === 'pass') {
-    add('ok', 'DMARC passed', 'The From domain matches the SPF or DKIM result.');
-    if (d.policy === 'none') add('info', 'DMARC policy is p=none', `${d.headerFrom || fromOrg} does not ask receivers to reject failures. Spoofed mail using this domain can still arrive, so check SPF and DKIM on every message from them.`);
-  } else if (d.result) add(resultLevel(d.result), `DMARC: ${RESULT_LABEL[d.result] || d.result}`, d.result === 'fail' ? `From claims ${d.headerFrom || fromOrg}, but neither SPF nor DKIM matches that domain.` : 'DMARC did not return a pass.');
+    add('ok', 'DMARC passed', 'The From domain matches the SPF or DKIM result.', [authRef('dmarc', 'pass')]);
+    if (d.policy === 'none') add('info', 'DMARC policy is p=none', `${d.headerFrom || fromOrg} does not ask receivers to reject failures. Spoofed mail using this domain can still arrive, so check SPF and DKIM on every message from them.`, [at(m.authIndex, 'p=none')]);
+  } else if (d.result) add(resultLevel(d.result), `DMARC: ${RESULT_LABEL[d.result] || d.result}`, d.result === 'fail' ? `From claims ${d.headerFrom || fromOrg}, but neither SPF nor DKIM matches that domain.` : 'DMARC did not return a pass.', [authRef('dmarc', d.result), at(m.indexOf('From'), m.from.email)]);
   else add('info', 'No DMARC result', 'These headers carry no DMARC result.');
 
   if (m.from.name.includes('@')) {
     const named = emails(m.from.name)[0];
-    if (named && orgDomain(domainOf(named)) !== fromOrg) add('bad', 'Display name impersonation', `The display name contains ${named}, but the real address is ${m.from.email}.`);
+    if (named && orgDomain(domainOf(named)) !== fromOrg) add('bad', 'Display name impersonation', `The display name contains ${named}, but the real address is ${m.from.email}.`, [at(m.indexOf('From'), named)]);
   }
-  if (m.replyTo.email && orgDomain(domainOf(m.replyTo.email)) !== fromOrg) add('warn', 'Replies go to another domain', `Reply sends to ${m.replyTo.email}, not ${m.from.email}.`);
-  if (m.returnPath && fromOrg && orgDomain(domainOf(m.returnPath)) !== fromOrg) add('info', 'Return-Path uses another domain', `Bounces go to ${m.returnPath}. Normal for newsletter and CRM tools.`);
+  if (m.replyTo.email && orgDomain(domainOf(m.replyTo.email)) !== fromOrg) add('warn', 'Replies go to another domain', `Reply sends to ${m.replyTo.email}, not ${m.from.email}.`, [at(m.indexOf('Reply-To'), m.replyTo.email), at(m.indexOf('From'), m.from.email)]);
+  if (m.returnPath && fromOrg && orgDomain(domainOf(m.returnPath)) !== fromOrg) add('info', 'Return-Path uses another domain', `Bounces go to ${m.returnPath}. Normal for newsletter and CRM tools.`, [at(m.indexOf('Return-Path'), m.returnPath)]);
 
   const visible = new Set([...m.to, ...m.cc]);
   const hidden = m.recipients.filter((x) => !visible.has(x));
-  if (hidden.length && visible.size) add('info', 'You are not in To or Cc', `${hidden.join(', ')} received it by Bcc, forward, or mailing list. Original To: ${m.to.join(', ') || '-'}.`);
-  if (!visible.size) add('info', 'To is empty', 'Recipients are hidden. Typical of bulk mail.');
-  if (m.list) add('info', 'Sent through a list or group', m.list);
-  if (/^yes\b|\byes\b/i.test(m.spamFlag)) add('warn', 'Marked as spam', `A spam filter flagged this message: ${m.spamFlag.slice(0, 120)}`);
+  const recipientRefs = (who) => [...m.indexesOf('Delivered-To'), ...m.indexesOf('X-Original-To'), ...m.hops.filter((x) => x.for && who.includes(x.for.toLowerCase())).map((x) => x.header)]
+    .flatMap((i) => who.map((w) => at(i, w)));
+  if (hidden.length && visible.size) add('info', 'You are not in To or Cc', `${hidden.join(', ')} received it by Bcc, forward, or mailing list. Original To: ${m.to.join(', ') || '-'}.`, [at(m.indexOf('To'), m.to[0]), ...recipientRefs(hidden)]);
+  if (!visible.size) add('info', 'To is empty', 'Recipients are hidden. Typical of bulk mail.', [at(m.indexOf('To'))]);
+  if (m.list) add('info', 'Sent through a list or group', m.list, ['List-Id', 'X-BeenThere', 'Mailing-list', 'X-Google-Group-Id'].map((n) => at(m.indexOf(n))));
+  if (/^yes\b|\byes\b/i.test(m.spamFlag)) add('warn', 'Marked as spam', `A spam filter flagged this message: ${m.spamFlag.slice(0, 120)}`, [at(m.indexOf('X-Spam-Flag'), 'yes'), at(m.indexOf('X-Spam-Status'), 'yes')]);
 
+  const linkRef = (l) => ({ body: true, text: l.href, fallback: l.host });
   m.links.filter((l) => l.flags.some((f) => f[0] === 'bad'))
-    .forEach((l) => add('bad', 'Dangerous link', l.flags.filter((f) => f[0] === 'bad').map((f) => f[1]).join('. ') + '.'));
+    .forEach((l) => add('bad', 'Dangerous link', l.flags.filter((f) => f[0] === 'bad').map((f) => f[1]).join('. ') + '.', [linkRef(l)]));
   const toCheck = m.links.filter((l) => l.flags.some((f) => f[0] === 'warn'));
-  if (toCheck.length) add('warn', toCheck.length === 1 ? '1 link needs a look' : `${toCheck.length} links need a look`, toCheck.map((l) => l.host).join(', '));
+  if (toCheck.length) add('warn', toCheck.length === 1 ? '1 link needs a look' : `${toCheck.length} links need a look`, toCheck.map((l) => l.host).join(', '), toCheck.map(linkRef));
 
   m.attachments.forEach((a) => {
-    if (DOUBLE_EXT.test(a.name)) add('bad', 'Double file extension', `${a.name} poses as a document.`);
-    else if (RISKY_FILE.test(a.name)) add('bad', 'Risky attachment', `${a.name} can run code or open a fake sign-in page.`);
-    else if (CHECK_FILE.test(a.name)) add('warn', 'Check this attachment', `${a.name} can hide macros or other files.`);
+    const ref = [{ body: true, text: a.name }];
+    if (DOUBLE_EXT.test(a.name)) add('bad', 'Double file extension', `${a.name} poses as a document.`, ref);
+    else if (RISKY_FILE.test(a.name)) add('bad', 'Risky attachment', `${a.name} can run code or open a fake sign-in page.`, ref);
+    else if (CHECK_FILE.test(a.name)) add('warn', 'Check this attachment', `${a.name} can hide macros or other files.`, ref);
   });
 
   const timed = m.hops.filter((x) => x.time != null);
-  if (m.date != null && timed.length && Math.abs(timed[0].time - m.date) > 864e5) add('warn', 'Odd send date', `The Date header is ${duration(timed[0].time - m.date)} away from the first server stamp.`);
+  if (m.date != null && timed.length && Math.abs(timed[0].time - m.date) > 864e5) add('warn', 'Odd send date', `The Date header is ${duration(timed[0].time - m.date)} away from the first server stamp.`, [at(m.indexOf('Date')), at(timed[0].header)]);
   for (let i = 1; i < timed.length; i++) {
     const gap = timed[i].time - timed[i - 1].time;
-    if (gap > 36e5) { add('info', 'Delivery was delayed', `${duration(gap)} at ${timed[i - 1].by || 'the previous server'}.`); break; }
+    if (gap > 36e5) { add('info', 'Delivery was delayed', `${duration(gap)} at ${timed[i - 1].by || 'the previous server'}.`, [at(timed[i - 1].header), at(timed[i].header)]); break; }
   }
 
   const order = { bad: 0, warn: 1, ok: 2, info: 3 };

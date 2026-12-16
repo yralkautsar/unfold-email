@@ -63,3 +63,31 @@ test('date and helper parsing', () => {
   assert.equal(orgDomain('mail.example.co.id'), 'example.co.id');
   assert.equal(orgDomain('mx.google.com'), 'google.com');
 });
+
+test('headers keep their line range in the pasted text', () => {
+  const text = 'Original message\n\n' + fixture('safe.eml');
+  const lines = text.split('\n');
+  const m = analyze(text);
+  for (const h of m.headers) assert.ok(lines[h.start].startsWith(h.name + ':'), `${h.name} starts at its own line`);
+  const received = m.headers.find((h) => h.name === 'Received' && h.value.includes('mx.google.com'));
+  assert.equal(received.end - received.start, 4);
+  assert.equal(lines[m.bodyLine], '--b1');
+});
+
+test('every finding points back at its source', () => {
+  const m = analyze(fixture('phishing.eml'));
+  const text = fixture('phishing.eml').split('\n');
+  for (const c of m.checks) {
+    if (/^No (SPF|DKIM|DMARC) result$/.test(c.title)) continue;
+    assert.ok(c.refs.length, `${c.title} has refs`);
+    for (const r of c.refs) {
+      if (r.body) continue;
+      const h = m.headers[r.header];
+      const chunk = text.slice(h.start, h.end + 1).join('\n').toLowerCase();
+      if (r.text) assert.ok(chunk.includes(r.text.toLowerCase()), `${c.title}: "${r.text}" is inside ${h.name}`);
+    }
+  }
+  const hop = m.hops[1];
+  assert.equal(m.headers[hop.header].name, 'Received');
+  assert.ok(m.headers[hop.header].value.includes('vps-77'));
+});

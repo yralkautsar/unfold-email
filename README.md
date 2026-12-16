@@ -2,11 +2,13 @@
 
 Email header analyzer. Long headers arrive folded across many lines; Unfold opens them up and tells you what they mean.
 
-Paste the raw headers from a message (Gmail's **Show original**, Outlook's **Internet headers**) or open an `.eml` file. The page shows:
+Paste the raw headers from a message (Gmail's **Show original**, Outlook's **Internet headers**) or open an `.eml` file. The raw text stays on screen with every finding highlighted where it comes from. Select a finding and its lines light up in the source; select a highlight and its finding lights up in the report.
 
-- a verdict with the reasons behind it
+The report shows:
+
+- a verdict with the reasons behind it, each linked to its source lines
 - SPF, DKIM and DMARC results, plus the DKIM signatures
-- every server the message passed through, with the wait at each stop
+- every server the message passed through, with the wait at each stop (select a stop to see its Received header)
 - the real From, Reply-To, Return-Path and delivery address, including Bcc and mailing-list delivery
 - each link and attachment, flagged for common phishing tricks (IP-address links, link text that names another domain, short links, punycode, double file extensions, HTML or executable attachments)
 
