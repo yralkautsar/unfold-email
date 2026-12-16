@@ -1,0 +1,36 @@
+Received: from SA1PR12MB8888.namprd12.prod.outlook.com (2603:10b6:806:38f::12)
+ by PH0PR12MB7777.namprd12.prod.outlook.com with HTTPS; Tue, 15 Dec 2026
+ 08:01:12 +0000
+Received: from BN2PEPF000044A9.namprd04.prod.outlook.com
+ (2603:10b6:408:fe:cafe::4b) by SA1PR12MB8888.namprd12.prod.outlook.com
+ (2603:10b6:806:38f::12) with Microsoft SMTP Server (version=TLS1_3,
+ cipher=TLS_AES_256_GCM_SHA384) id 15.20.8293.12 via Frontend Transport; Tue,
+ 15 Dec 2026 08:01:11 +0000
+Authentication-Results: spf=pass (sender IP is 203.0.113.45)
+ smtp.mailfrom=reisebuero-nord.example; dkim=pass (signature was verified)
+ header.d=reisebuero-nord.example;dmarc=pass action=none
+ header.from=reisebuero-nord.example;compauth=pass reason=100
+Received-SPF: Pass (protection.outlook.com: domain of reisebuero-nord.example
+ designates 203.0.113.45 as permitted sender)
+ receiver=protection.outlook.com; client-ip=203.0.113.45;
+ helo=mail.reisebuero-nord.example; pr=C
+Received: from mail.reisebuero-nord.example (203.0.113.45) by
+ BN2PEPF000044A9.mail.protection.outlook.com (10.167.243.160) with Microsoft
+ SMTP Server (version=TLS1_3, cipher=TLS_AES_256_GCM_SHA384) id 15.20.8293.12
+ via Frontend Transport; Tue, 15 Dec 2026 08:01:10 +0000
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=reisebuero-nord.example; s=s1;
+ h=From:To:Subject:Date; bh=Zm9vYmFy; b=Xy12Ab
+From: "Reisebuero Nord" <anfrage@reisebuero-nord.example>
+To: <bookings@travel-agent.example>
+Subject: Group booking confirmation
+Date: Tue, 15 Dec 2026 09:01:05 +0100
+Message-ID: <77aa@reisebuero-nord.example>
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+X-MS-Exchange-Organization-AuthAs: Anonymous
+X-MS-Exchange-Organization-SCL: 1
+X-Forefront-Antispam-Report:
+ CIP:203.0.113.45;CTRY:DE;LANG:en;SCL:1;SRV:;IPV:NLI;SFV:NSPM;H:mail.reisebuero-nord.example;PTR:mail.reisebuero-nord.example;CAT:NONE;SFS:(13230040);DIR:INB;
+X-Microsoft-Antispam: BCL:0;
+
+Thanks for your booking. Confirmation attached separately.

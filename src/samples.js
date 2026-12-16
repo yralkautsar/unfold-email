@@ -88,3 +88,44 @@ Content-Transfer-Encoding: base64
 PGh0bWw+PC9odG1sPg==
 --zz--
 `;
+
+export const MICROSOFT_SAMPLE = `Received: from SA1PR12MB8888.namprd12.prod.outlook.com (2603:10b6:806:38f::12)
+ by PH0PR12MB7777.namprd12.prod.outlook.com with HTTPS; Mon, 14 Dec 2026
+ 03:12:45 +0000
+Received: from BN9PR03CA0123.namprd03.prod.outlook.com (2603:10b6:408:fe::8)
+ by SA1PR12MB8888.namprd12.prod.outlook.com (2603:10b6:806:38f::12) with
+ Microsoft SMTP Server (version=TLS1_2,
+ cipher=TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384) id 15.20.8293.12; Mon, 14 Dec
+ 2026 03:12:44 +0000
+Received: from BN2PEPF000044A9.namprd04.prod.outlook.com
+ (2603:10b6:408:fe:cafe::4b) by BN9PR03CA0123.outlook.office365.com
+ (2603:10b6:408:fe::8) with Microsoft SMTP Server (version=TLS1_3,
+ cipher=TLS_AES_256_GCM_SHA384) id 15.20.8293.12 via Frontend Transport; Mon,
+ 14 Dec 2026 03:12:44 +0000
+Authentication-Results: spf=fail (sender IP is 198.51.100.77)
+ smtp.mailfrom=payments-portal.example; dkim=none (message not signed)
+ header.d=none;dmarc=none action=none
+ header.from=payments-portal.example;compauth=fail reason=001
+Received-SPF: Fail (protection.outlook.com: domain of payments-portal.example
+ does not designate 198.51.100.77 as permitted sender)
+ receiver=protection.outlook.com; client-ip=198.51.100.77;
+ helo=mail.payments-portal.example;
+Received: from mail.payments-portal.example (198.51.100.77) by
+ BN2PEPF000044A9.mail.protection.outlook.com (10.167.243.160) with Microsoft
+ SMTP Server id 15.20.8293.12 via Frontend Transport; Mon, 14 Dec 2026
+ 03:12:43 +0000
+From: "Billing Team" <billing@payments-portal.example>
+To: <finance@travel-agent.example>
+Subject: Action required: update your payment method
+Date: Mon, 14 Dec 2026 03:12:40 +0000
+Message-ID: <9f2c1@payments-portal.example>
+MIME-Version: 1.0
+Content-Type: text/html; charset="utf-8"
+X-MS-Exchange-Organization-AuthAs: Anonymous
+X-MS-Exchange-Organization-SCL: 5
+X-Forefront-Antispam-Report:
+ CIP:198.51.100.77;CTRY:NL;LANG:en;SCL:5;SRV:;IPV:NLI;SFV:SPM;H:mail.payments-portal.example;PTR:mail.payments-portal.example;CAT:PHSH;SFS:(13230040)(4022899009);DIR:INB;SFTY:9.25;
+X-Microsoft-Antispam: BCL:0;ARA:13230040;
+
+<p>Your payment method expired. <a href="https://payments-portal.example/update">Update it today</a>.</p>
+`;

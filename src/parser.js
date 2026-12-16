@@ -1,3 +1,5 @@
+import { parseMicrosoft, microsoftChecks } from './microsoft.js';
+
 // Pure parsing and checks. No DOM access, so it runs in the browser and in Node tests.
 // Pass a `toDoc(html)` function (DOMParser in the browser) for better link extraction;
 // without it, a regex fallback reads <a href> tags.
@@ -141,7 +143,8 @@ function parseHop(v) {
   // "from [HELO] (rdns [real IP])": the bracket inside the parentheses is the IP the server saw; the first one is only claimed.
   const bracketIp = /\[(?:IPv6:)?(\d{1,3}(?:\.\d{1,3}){3}|[0-9a-fA-F]*:[0-9a-fA-F:.]+)\]/;
   const seen = (/\(([^)]*)\)/.exec(fromClause) || [])[1] || '';
-  const ip = bracketIp.exec(seen) || bracketIp.exec(fromClause) || /\b(\d{1,3}(?:\.\d{1,3}){3})\b/.exec(fromClause);
+  // Microsoft writes the IP in plain parentheses: "from host (198.51.100.7) by ...".
+  const ip = bracketIp.exec(seen) || bracketIp.exec(fromClause) || /\b(\d{1,3}(?:\.\d{1,3}){3})\b/.exec(fromClause) || /\(([0-9a-f]{1,4}(?::[0-9a-f]{0,4}){2,})\)/i.exec(fromClause);
   return {
     from: grab(/\bfrom\s+([^\s()]+)/i),
     by: grab(/(?:^|\s)by\s+([^\s()]+)/i),
@@ -169,6 +172,8 @@ function parseAuth(v) {
       mailFrom: f(/smtp\.mailfrom=([^\s;]+)/i),
       headerFrom: f(/header\.from=([^\s;]+)/i),
       policy: f(/\bp=([a-z]+)/i).toLowerCase(),
+      action: f(/\baction=([a-z.]+)/i).toLowerCase(),
+      reason: f(/\breason=(\d+)/i),
       ip: f(/designates?\s+([0-9a-f.:]+)/i) || f(/sender IP is\s+([0-9a-f.:]+)/i),
     });
   }
@@ -334,6 +339,8 @@ export function analyze(input, toDoc) {
     language: h.get('Content-Language'),
     list: h.get('List-Id') || h.get('X-BeenThere').split(';')[0] || (h.get('X-Google-Group-Id') ? 'Google Group' : ''),
     spamFlag: `${h.get('X-Spam-Flag')} ${h.get('X-Spam-Status')}`.trim(),
+    compauth: (auth.compauth || [])[0] || null,
+    microsoft: parseMicrosoft(headers, indexOf),
   };
   m.checks = runChecks(m);
   m.verdict = verdict(m.checks);
@@ -406,6 +413,8 @@ function runChecks(m) {
     const gap = timed[i].time - timed[i - 1].time;
     if (gap > 36e5) { add('info', 'Delivery was delayed', `${duration(gap)} at ${timed[i - 1].by || 'the previous server'}.`, [at(timed[i - 1].header), at(timed[i].header)]); break; }
   }
+
+  microsoftChecks(m, add, at);
 
   const order = { bad: 0, warn: 1, ok: 2, info: 3 };
   return list.sort((a, b) => order[a.level] - order[b.level]);

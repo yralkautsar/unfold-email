@@ -18,6 +18,7 @@ Paste the raw headers of a message, or open an `.eml` file. Unfold gives a verdi
 | Route | Every server in order, the wait at each stop, delays over an hour, clock skew |
 | Links | Links to an IP address, link text that names a different domain, short links, punycode domains |
 | Attachments | Double extensions such as `invoice.pdf.html`, HTML, script and disk-image files, archives and macro documents |
+| Microsoft 365 | Threat category (`CAT`), filter verdict (`SFV`), safety tips (`SFTY`), bulk complaint level (`BCL`), composite authentication (`compauth`) with its reason code, DMARC action |
 | Spam | `X-Spam-Flag` and `X-Spam-Status` from the receiving server |
 
 ## How to use it
@@ -30,8 +31,9 @@ Paste the raw headers of a message, or open an `.eml` file. Unfold gives a verdi
    - **Thunderbird:** open the message and press `Ctrl+U` (`Cmd+U` on Mac).
 2. Paste into Unfold, or drag an `.eml` file onto the source panel.
 3. Read the verdict, then select any finding to see the lines behind it. Select a stop in the delivery route to see its `Received` header.
+4. Select any header line in the source to see what that header means, with its fields decoded where it helps (`Received`, `Authentication-Results`, `DKIM-Signature`, `X-Forefront-Antispam-Report` and others). In the source, the up and down arrow keys step from header to header.
 
-Two fictional samples are built in. **Phishing sample** shows a failing message, **Safe sample** a clean one.
+Three fictional samples are built in: **Safe**, **Phishing**, and **Microsoft 365**, a phishing message caught by Microsoft's filters.
 
 ## Privacy
 
@@ -58,7 +60,9 @@ The page uses ES modules, so opening `index.html` straight from disk will not wo
 index.html              page markup and meta tags
 src/parser.js           header, MIME and check logic, with no DOM (tested in Node)
 src/app.js              rendering, the annotated source and events
-src/samples.js          the two fictional sample messages
+src/microsoft.js        Microsoft 365 filtering codes and checks
+src/glossary.js         plain-English notes and decoders for each header
+src/samples.js          the three fictional sample messages
 src/styles.css          styles
 tests/                  node:test suite and .eml fixtures
 fonts/                  IBM Plex Sans and Mono (SIL Open Font License, see fonts/OFL.txt)
@@ -84,6 +88,7 @@ If you deploy under another domain, change the `og:url` and `og:image` addresses
 - Unfold reads headers only. It does not look up IP or domain reputation.
 - Any header can be forged, except the ones your own mail server adds at the top, such as the first `Received` line and `Authentication-Results`. Unfold trusts the topmost `Authentication-Results` for that reason.
 - Outlook `.msg` files are not supported. Save the message as `.eml` or copy the headers as text.
+- Microsoft documents only part of its codes. Unfold explains the documented `CAT`, `SFV`, `SFTY`, `IPV`, `DIR` and `compauth` values and shows the rest as raw text. Microsoft also says `SCL` does not decide the action in cloud mailboxes, so Unfold shows it for reference only.
 - Domain comparison uses a short list of two-part suffixes (`co.id`, `co.uk`, `com.au` and similar), not the full Public Suffix List.
 
 ## Credits

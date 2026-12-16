@@ -91,3 +91,43 @@ test('every finding points back at its source', () => {
   assert.equal(m.headers[hop.header].name, 'Received');
   assert.ok(m.headers[hop.header].value.includes('vps-77'));
 });
+
+test('Microsoft 365 phishing headers are read', () => {
+  const m = analyze(fixture('m365-phish.eml'));
+  assert.equal(m.microsoft.cat, 'PHSH');
+  assert.equal(m.microsoft.sfv, 'SPM');
+  assert.equal(m.microsoft.scl, '5');
+  assert.equal(m.compauth.result, 'fail');
+  assert.equal(m.compauth.reason, '001');
+  assert.equal(m.verdict.level, 'bad');
+  assert.ok(titles(m).includes('Microsoft flagged: Phishing'));
+  assert.ok(titles(m).includes('Composite authentication failed'));
+  assert.ok(titles(m).includes('Microsoft safety tip 9.25'));
+  assert.equal(m.hops[0].ip, '198.51.100.77');
+  const lines = fixture('m365-phish.eml').split('\n');
+  const cat = m.checks.find((c) => c.title === 'Microsoft flagged: Phishing').refs[0];
+  const h = m.headers[cat.header];
+  assert.ok(lines.slice(h.start, h.end + 1).join('\n').includes('CAT:PHSH'));
+});
+
+test('clean Microsoft 365 message passes', () => {
+  const m = analyze(fixture('m365-clean.eml'));
+  assert.equal(m.verdict.level, 'ok');
+  assert.ok(titles(m).includes('Microsoft: not spam'));
+  assert.ok(titles(m).includes('Composite authentication passed'));
+  assert.equal(m.dmarc.action, 'none');
+});
+
+test('glossary explains known headers and falls back for custom ones', async () => {
+  const { explain, decode } = await import('../src/glossary.js');
+  assert.match(explain('Received').tip, /bottom up/);
+  assert.match(explain('X-MS-Exchange-Organization-Network-Message-Id').summary, /Microsoft Exchange/);
+  assert.match(explain('X-Acme-Trace').summary, /custom header/);
+  const m = analyze(fixture('m365-phish.eml'));
+  const report = m.headers[m.microsoft.reportIndex];
+  const rows = decode(report);
+  assert.deepEqual(rows.find((r) => r.label === 'CAT'), { label: 'CAT', value: 'PHSH', note: 'Phishing' });
+  assert.equal(rows.find((r) => r.label === 'SCL').note, 'Spam');
+  const auth = decode(m.headers[m.authIndex]);
+  assert.equal(auth.find((r) => r.label === 'compauth').value, 'fail');
+});

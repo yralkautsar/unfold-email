@@ -60,14 +60,19 @@
           <input id="find" type="search" placeholder="Find in source, for example dkim" autocomplete="off">
           <span class="find-count" id="find-count" aria-live="polite"></span>
         </div>
-        <div class="lines" id="lines" role="region" aria-label="Annotated source" tabindex="0"></div>
+        <div class="lines" id="lines" role="region" aria-label="Annotated source. Use the up and down arrow keys to step through headers." tabindex="0"></div>
+        <div class="explain" id="explain" aria-live="polite"></div>
       </div>
 
       <div class="actions">
         <label class="btn" for="file">Open .eml file<input type="file" id="file" accept=".eml,.txt,message/rfc822,text/plain"></label>
-        <button class="btn" id="sample-safe" type="button">Safe sample</button>
-        <button class="btn" id="sample-phish" type="button">Phishing sample</button>
         <button class="btn quiet" id="clear" type="button">Clear</button>
+      </div>
+      <div class="samples">
+        <span>Try a sample:</span>
+        <button class="btn small" id="sample-safe" type="button">Safe</button>
+        <button class="btn small" id="sample-phish" type="button">Phishing</button>
+        <button class="btn small" id="sample-ms" type="button">Microsoft 365</button>
       </div>
       <p class="note" id="note" aria-live="polite"></p>
     </section>
@@ -120,6 +125,12 @@
           <h3>DKIM signatures</h3>
           <ul class="plain" id="sigs"></ul>
           <p class="hint">SPF checks the sending server's IP. DKIM checks the content was not changed. DMARC checks that both line up with the domain in From.</p>
+        </section>
+
+        <section class="block" id="ms-block" aria-labelledby="ms-title" hidden>
+          <h2 id="ms-title">Microsoft 365 filtering</h2>
+          <table class="kv ms" id="ms"><tbody></tbody></table>
+          <p class="hint">Microsoft decides what to do with a message from CAT and SFV. SCL is shown for reference only.</p>
         </section>
 
         <section class="block" aria-labelledby="message-title">

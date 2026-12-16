@@ -1,5 +1,7 @@
 import { analyze, duration, INTERNAL_ID, RESULT_LABEL, resultLevel, domainOf, fileRisk } from './parser.js';
-import { SAFE_SAMPLE, PHISHING_SAMPLE } from './samples.js';
+import { SAFE_SAMPLE, PHISHING_SAMPLE, MICROSOFT_SAMPLE } from './samples.js';
+import { explain, decode } from './glossary.js';
+import { CATEGORY, VERDICT, SAFETY_TIP, DIRECTION, sclMeaning, bclMeaning, compauthReason } from './microsoft.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -77,10 +79,24 @@ function buildTargets() {
   targets = [];
   model.checks.forEach((c, i) => {
     const spots = c.refs.map(locate);
-    targets.push({ key: `c${i}`, level: c.level, rows: [...new Set(spots.flatMap((s) => s.rows))].sort((a, b) => a - b), marks: spots.flatMap((s) => s.marks) });
+    targets.push({
+      key: `c${i}`, level: c.level, rows: [...new Set(spots.flatMap((s) => s.rows))].sort((a, b) => a - b), marks: spots.flatMap((s) => s.marks),
+      headers: c.refs.filter((r) => !r.body).map((r) => r.header), body: c.refs.some((r) => r.body),
+    });
   });
 }
-const targetByKey = (key) => targets.find((t) => t.key === key) || stopTargets.get(key);
+function targetByKey(key) {
+  if (/^h\d+$/.test(key) && model?.headers) {
+    const i = Number(key.slice(1));
+    const h = model.headers[i];
+    if (!h) return null;
+    const rows = [];
+    for (let n = h.start; n <= h.end; n++) rows.push(n);
+    return { key, rows, marks: [], headers: [i] };
+  }
+  return targets.find((t) => t.key === key) || stopTargets.get(key);
+}
+const headerAtLine = (line) => (model?.headers || []).findIndex((h) => line >= h.start && line <= h.end);
 let stopTargets = new Map();
 
 // ---------- source view ----------
@@ -171,13 +187,24 @@ function lineHtml(i, headerStarts, marksByLine, levelByLine) {
 function applySelection(scroll) {
   document.querySelectorAll('.ln.on, .mk.on').forEach((el) => el.classList.remove('on'));
   document.querySelectorAll('[aria-pressed="true"]').forEach((el) => el.setAttribute('aria-pressed', 'false'));
+  const t = selected ? targetByKey(selected) : null;
+  renderExplain(t);
   if (!selected) return;
-  const t = targetByKey(selected);
   if (!t) { selected = null; return; }
   document.querySelectorAll(`[data-target="${selected}"]`).forEach((el) => el.setAttribute('aria-pressed', 'true'));
   for (const r of t.rows) $(`.ln[data-line="${r}"]`)?.classList.add('on');
   document.querySelectorAll(`.mk[data-key="${selected}"]`).forEach((el) => el.classList.add('on'));
   if (scroll && t.rows.length) scrollToLine(t.rows[0]);
+  else if (t.rows.length) keepVisible(t.rows[0]);
+}
+
+// The explainer can shrink the source box; keep the selected line in view without a jump.
+function keepVisible(line) {
+  const box = $('#lines');
+  const row = box.querySelector(`.ln[data-line="${line}"]`);
+  if (!row) return;
+  const top = row.offsetTop, bottom = top + row.offsetHeight;
+  if (top < box.scrollTop || bottom > box.scrollTop + box.clientHeight) box.scrollTop = Math.max(0, top - box.clientHeight / 3);
 }
 
 function scrollToLine(i) {
@@ -194,10 +221,37 @@ function scrollToLine(i) {
   if (narrow.matches && (pane.bottom < 80 || pane.top > innerHeight - 80)) $('#source-pane').scrollIntoView({ block: 'start', behavior });
 }
 
-function select(key, { scrollSource = true } = {}) {
-  selected = selected === key ? null : key;
+function select(key, { scrollSource = true, toggle = true } = {}) {
+  selected = toggle && selected === key ? null : key;
   if (mode !== 'read' && selected) setMode('read');
   applySelection(scrollSource);
+}
+
+// ---------- header explainer ----------
+
+function renderExplain(t) {
+  const box = $('#explain');
+  if (!model || model.status !== 'ok') { box.innerHTML = ''; return; }
+  const i = t?.headers?.[0];
+  if (i == null || !model.headers[i]) {
+    box.innerHTML = t?.body
+      ? '<p class="explain-empty">This finding comes from the message body, below the headers.</p>'
+      : '<p class="explain-empty">Select a header line to see what it means. In the source, the up and down arrow keys step through headers.</p>';
+    return;
+  }
+  const h = model.headers[i];
+  const same = model.headers.filter((x) => x.name.toLowerCase() === h.name.toLowerCase());
+  const nth = same.indexOf(h) + 1;
+  const note = explain(h.name);
+  const rows = decode(h, { hop: model.hops.find((x) => x.header === i), formatTime, date: model.date });
+  const lineText = h.start === h.end ? `Line ${h.start + 1}` : `Lines ${h.start + 1} to ${h.end + 1}`;
+  const more = (t.headers?.length || 0) > 1 ? `<p class="explain-more">This finding also uses ${t.headers.length - 1} more ${t.headers.length === 2 ? 'header' : 'headers'}, highlighted in the source.</p>` : '';
+  box.innerHTML = `
+    <div class="explain-head"><code class="explain-name">${esc(h.name)}</code><span class="explain-lines">${lineText}${same.length > 1 ? `, ${nth} of ${same.length} from the top` : ''}</span></div>
+    <p class="explain-summary">${esc(note.summary)}</p>
+    ${note.tip ? `<p class="explain-tip">${esc(note.tip)}</p>` : ''}
+    ${rows.length ? `<table class="explain-rows"><tbody>${rows.map((r) => `<tr><th scope="row">${esc(r.label)}</th><td><code>${esc(r.value)}</code>${r.note ? `<span>${esc(r.note)}</span>` : ''}</td></tr>`).join('')}</tbody></table>` : ''}
+    ${more}`;
 }
 
 // ---------- report ----------
@@ -258,6 +312,7 @@ function render() {
 
   renderRoute(m);
   renderAuth(m);
+  renderMicrosoft(m);
   renderDetails(m);
   renderContent(m);
 }
@@ -281,7 +336,7 @@ function renderRoute(m) {
   }
   stops.forEach((s, i) => {
     const spots = s.headers.map((h) => locate({ header: h }));
-    stopTargets.set(`s${i}`, { key: `s${i}`, level: 'route', rows: spots.flatMap((p) => p.rows), marks: [] });
+    stopTargets.set(`s${i}`, { key: `s${i}`, level: 'route', rows: spots.flatMap((p) => p.rows), marks: [], headers: [...s.headers].reverse() });
   });
   $('#route').innerHTML = stops.length ? stops.map((s, i) => {
     const next = stops[i + 1];
@@ -303,10 +358,32 @@ function renderAuth(m) {
   $('#auth').innerHTML =
     row('SPF', m.spf, [domainOf(m.spf.mailFrom), m.spf.ip && `IP ${m.spf.ip}`].filter(Boolean).join(', ')) +
     row('DKIM', m.dkim, m.dkimAll.map((x) => `${x.domain} (${x.result})`).join(', ')) +
-    row('DMARC', m.dmarc, [m.dmarc.headerFrom, m.dmarc.policy && `policy ${m.dmarc.policy}`].filter(Boolean).join(', '));
+    row('DMARC', m.dmarc, [m.dmarc.headerFrom, m.dmarc.policy && `policy ${m.dmarc.policy}`, m.dmarc.action && `action ${m.dmarc.action}`].filter(Boolean).join(', '));
   $('#sigs').innerHTML = m.signatures.length
     ? m.signatures.map((s) => `<li><code>d=${esc(s.domain)}</code>, selector <code>${esc(s.selector)}</code></li>`).join('')
     : '<li>None</li>';
+}
+
+function renderMicrosoft(m) {
+  const ms = m.microsoft;
+  $('#ms-block').hidden = !ms;
+  if (!ms) return;
+  const label = (map, code) => (map[code] ? (Array.isArray(map[code]) ? map[code][1] : map[code]) : '');
+  const ca = m.compauth;
+  const rows = [
+    ['Threat category', ms.cat, label(CATEGORY, ms.cat)],
+    ['Filter verdict', ms.sfv && `SFV:${ms.sfv}`, label(VERDICT, ms.sfv)],
+    ['Spam confidence', ms.scl !== '' && `SCL:${ms.scl}`, sclMeaning(ms.scl)],
+    ['Bulk complaint level', ms.bcl !== '' && `BCL:${ms.bcl}`, bclMeaning(ms.bcl)],
+    ['Safety tip', ms.sfty && `SFTY:${ms.sfty}`, label(SAFETY_TIP, ms.sfty)],
+    ['Composite auth', ca && `compauth=${ca.result}${ca.reason ? ` reason=${ca.reason}` : ''}`, ca ? compauthReason(ca.reason) : ''],
+    ['Direction', ms.dir, DIRECTION[ms.dir] || ''],
+    ['Connecting IP', ms.cip, ms.ctry ? `Country: ${ms.ctry}` : ''],
+    ['Reverse DNS', ms.ptr, ''],
+    ['HELO name', ms.helo, ''],
+    ['Sender class', ms.authAs, ms.authAs.toLowerCase() === 'internal' ? 'Treated as mail from inside the organization' : ms.authAs ? 'Treated as mail from outside the organization' : ''],
+  ].filter((r) => r[1]);
+  $('#ms tbody').innerHTML = rows.map((r) => `<tr><td>${esc(r[0])}</td><td><code>${esc(r[1])}</code>${r[2] ? `<span class="ms-note">${esc(r[2])}</span>` : ''}</td></tr>`).join('');
 }
 
 function renderDetails(m) {
@@ -468,7 +545,21 @@ document.addEventListener('click', (e) => {
     return;
   }
   const more = e.target.closest('.unfold-run');
-  if (more) { expanded.add(Number(more.dataset.run)); renderSource(); }
+  if (more) { expanded.add(Number(more.dataset.run)); renderSource(); return; }
+  const row = e.target.closest('#lines .ln[data-line]');
+  if (row && !window.getSelection()?.toString()) {
+    const i = headerAtLine(Number(row.dataset.line));
+    if (i >= 0) select(`h${i}`, { scrollSource: false });
+  }
+});
+
+// Up and down arrows in the source step from header to header.
+$('#lines').addEventListener('keydown', (e) => {
+  if (!model?.headers || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
+  e.preventDefault();
+  const current = selected && /^h\d+$/.test(selected) ? Number(selected.slice(1)) : (e.key === 'ArrowDown' ? -1 : model.headers.length);
+  const next = Math.min(model.headers.length - 1, Math.max(0, current + (e.key === 'ArrowDown' ? 1 : -1)));
+  select(`h${next}`, { toggle: false });
 });
 
 $('#find').addEventListener('input', () => updateFind(false));
@@ -477,6 +568,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && selected
 
 $('#sample-safe').addEventListener('click', () => load(SAFE_SAMPLE, 'Fictional sample: a booking enquiry that passes every check.'));
 $('#sample-phish').addEventListener('click', () => load(PHISHING_SAMPLE, 'Fictional sample: a phishing message. Select a red finding to see its line.'));
+$('#sample-ms').addEventListener('click', () => load(MICROSOFT_SAMPLE, 'Fictional sample: phishing caught by Microsoft 365. Select a line to see what its header means.'));
 $('#clear').addEventListener('click', () => { load('', '', { read: false }); raw.focus(); });
 
 function readFile(file) {
