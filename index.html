@@ -14,15 +14,15 @@
 <body>
   <div class="airmail" aria-hidden="true"></div>
   <header class="topbar">
-    <div class="wrap topbar-inner">
-      <div>
-        <div class="brand"><h1>Unfold</h1><p class="tagline">Email header analyzer</p></div>
-        <p class="lede">Paste the raw text from <b>Show original</b>, or open an .eml file. Every finding points to the line it came from. Everything runs in your browser. Nothing is uploaded.</p>
+    <div class="wrap bar">
+      <div class="brand">
+        <h1>Unfold</h1>
+        <p class="tagline">Email header analyzer</p>
       </div>
-      <label class="field tz" for="tz">
-        <span>Show times in</span>
-        <select id="tz"></select>
-      </label>
+      <div class="bar-tools">
+        <p class="privacy">Runs in your browser. Nothing is uploaded.</p>
+        <div class="tz"><label for="tz">Times in</label><select id="tz"></select></div>
+      </div>
     </div>
   </header>
 
@@ -35,6 +35,7 @@
         <button class="btn small strong" id="annotate" type="button" hidden>Show annotations</button>
       </div>
 
+      <p class="pane-hint" id="paste-hint">Paste the raw text from Show original in Gmail, or Internet headers in Outlook.</p>
       <div class="editor" id="editor">
         <label class="sr-only" for="raw">Raw headers</label>
         <textarea id="raw" spellcheck="false" autocomplete="off" placeholder="Paste from the first Delivered-To, Received or X-Received line down to the end of the message."></textarea>

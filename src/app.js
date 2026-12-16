@@ -344,6 +344,7 @@ function setMode(next, { animate = false } = {}) {
   $('#editor').hidden = mode === 'read';
   $('#reader').hidden = mode !== 'read';
   $('#edit').hidden = mode !== 'read';
+  $('#paste-hint').hidden = mode === 'read';
   $('#annotate').hidden = !(ready && mode === 'edit');
   if (mode === 'read') {
     renderSource();
