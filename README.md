@@ -70,6 +70,10 @@ favicon.svg             icon, plus PNG versions for older browsers and iOS
 og.png                  1200 x 630 link preview image
 docs/screenshot.png     the screenshot in this README
 vercel.json             security headers
+.vercelignore           keeps tests, docs and notes off the live site
+CLAUDE.md               project rules for Claude Code
+CHANGELOG.md            release history
+context/                architecture, design system and product brief
 ```
 
 There is no build step. Vercel serves the folder as a static site.

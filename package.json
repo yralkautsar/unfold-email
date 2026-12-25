@@ -1,6 +1,6 @@
 {
   "name": "unfold",
-  "version": "1.0.0",
+  "version": "1.2.1",
   "description": "Email header analyzer that runs in the browser: SPF, DKIM, DMARC, delivery route, links and attachments.",
   "private": true,
   "type": "module",

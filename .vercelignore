@@ -1,0 +1,9 @@
+# Only the site itself is deployed. Everything below stays in the repo.
+context/
+tests/
+docs/
+.vscode/
+CHANGELOG.md
+CLAUDE.md
+README.md
+package.json
